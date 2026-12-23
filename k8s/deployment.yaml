@@ -3,7 +3,7 @@ kind: Deployment
 metadata:
   name: url-shortener
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: url-shortener
@@ -20,7 +20,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          image: url-shortener:v2
+          image: url-shortener:v3
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080

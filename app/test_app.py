@@ -70,3 +70,9 @@ def test_readyz_when_database_is_down(client, monkeypatch):
 
     monkeypatch.setattr(service, "db", broken)
     assert client.get("/readyz").status_code == 503
+
+
+def test_metrics_counts_requests(client):
+    client.get("/missing")
+    body = client.get("/metrics").get_data(as_text=True)
+    assert 'http_requests_total{method="GET",route="/<code>",status="404"}' in body

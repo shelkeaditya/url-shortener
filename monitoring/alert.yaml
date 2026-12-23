@@ -1,0 +1,16 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: url-shortener
+spec:
+  groups:
+    - name: url-shortener
+      rules:
+        - alert: UrlShortenerDown
+          # absent() also fires when there are no pods left to scrape
+          expr: absent(up{job="url-shortener"} == 1)
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: No URL shortener pod is answering

@@ -1,0 +1,12 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: url-shortener
+spec:
+  selector:
+    matchLabels:
+      app: url-shortener
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

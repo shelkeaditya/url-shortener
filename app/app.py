@@ -1,10 +1,30 @@
 import secrets
+import time
 from urllib.parse import urlparse
 
 import psycopg
-from flask import Flask, jsonify, redirect, request
+from flask import Flask, Response, g, jsonify, redirect, request
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 app = Flask(__name__)
+
+REQUESTS = Counter("http_requests_total", "Requests", ["method", "route", "status"])
+LATENCY = Histogram("http_request_duration_seconds", "Response time", ["route"])
+
+
+@app.before_request
+def start_timer():
+    g.start = time.perf_counter()
+
+
+@app.after_request
+def record(response):
+    # Use the route pattern, not the real path, to keep the number of series small.
+    route = request.url_rule.rule if request.url_rule else "unmatched"
+    if route not in ("/healthz", "/readyz", "/metrics"):
+        REQUESTS.labels(request.method, route, response.status_code).inc()
+        LATENCY.labels(route).observe(time.perf_counter() - g.start)
+    return response
 
 
 def db():
@@ -23,6 +43,11 @@ def create_link():
         # %s placeholders keep user input from being run as SQL.
         conn.execute("INSERT INTO links (code, url) VALUES (%s, %s)", (code, url))
     return jsonify(code=code, url=url), 201
+
+
+@app.get("/metrics")
+def metrics():
+    return Response(generate_latest(), content_type=CONTENT_TYPE_LATEST)
 
 
 @app.get("/healthz")
