@@ -4,7 +4,7 @@ $ErrorActionPreference = "Stop"
 
 function Check { if ($LASTEXITCODE -ne 0) { throw "Previous command failed" } }
 
-$image = "ghcr.io/shelkeaditya/url-shortener:$Tag"
+$image = "ghcr.io/shelkeaditya/snipr:$Tag"
 $ctx = "kind-url-shortener"
 
 docker pull $image; Check

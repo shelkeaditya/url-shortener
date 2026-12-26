@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snipr - URL shortener</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f1115; color: #e8eaf0; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 16px; }
+  h1 { margin: 0; font-size: 2.2rem; }
+  p.sub { margin: 4px 0 32px; color: #9aa1b1; }
+  form, .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  input { flex: 1; min-width: 200px; padding: 12px; border-radius: 8px; border: 1px solid #2c313c; background: #171a21; color: inherit; }
+  button { padding: 12px 18px; border: 0; border-radius: 8px; background: #4f8cff; color: #0b0d11; font-weight: 600; cursor: pointer; }
+  #key { flex-basis: 100%; }
+  #message { min-height: 24px; margin: 16px 0; overflow-wrap: anywhere; }
+  .error { color: #ff7b72; }
+  a { color: #7db0ff; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid #2c313c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  th:first-child { width: 28%; }
+  th:last-child { width: 70px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Snipr</h1>
+  <p class="sub">Paste a long link, get a short one.</p>
+
+  <form id="form">
+    <input id="url" type="url" placeholder="https://example.com/a/very/long/link" required>
+    <button>Shorten</button>
+    <input id="key" type="password" placeholder="Access key (only if this site asks for one)" autocomplete="off">
+  </form>
+  <div id="message" role="status"></div>
+
+  <h2>Recent links</h2>
+  <table>
+    <thead><tr><th>Short</th><th>Goes to</th><th>Clicks</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const headers = () => ({ "Content-Type": "application/json", "X-Admin-Key": encodeURIComponent($("key").value) });
+  try { $("key").value = sessionStorage.getItem("key") || ""; } catch {}
+
+  function link(href, text) {
+    const a = document.createElement("a");
+    a.href = href; a.textContent = text; a.target = "_blank"; a.rel = "noopener";
+    return a;
+  }
+
+  function show(content, isError) {
+    $("message").className = isError ? "error" : "";
+    $("message").replaceChildren(content);
+  }
+
+  async function load() {
+    const res = await fetch("/api/links", { headers: headers() });
+    if (!res.ok) { $("rows").replaceChildren(); return; }
+    const links = await res.json();
+    $("rows").replaceChildren(...links.map((l) => {
+      const tr = document.createElement("tr");
+      for (const cell of [link("/" + l.code, "/" + l.code), l.url, l.clicks]) {
+        const td = document.createElement("td");
+        td.append(cell instanceof Node ? cell : String(cell));
+        td.title = cell instanceof Node ? "" : String(cell);
+        tr.append(td);
+      }
+      return tr;
+    }));
+  }
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try { sessionStorage.setItem("key", $("key").value); } catch {}
+    try {
+      const res = await fetch("/links", { method: "POST", headers: headers(), body: JSON.stringify({ url: $("url").value }) });
+      const data = await res.json();
+      if (!res.ok) return show(data.error, true);
+      const short = location.origin + "/" + data.code;
+      show(link(short, short));
+      $("url").value = "";
+      load();
+    } catch { show("Could not reach the server. Try again.", true); }
+  });
+
+  $("key").addEventListener("change", load);
+  window.addEventListener("focus", load);
+  load();
+</script>
+</body>
+</html>

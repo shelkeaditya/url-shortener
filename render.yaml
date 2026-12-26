@@ -1,0 +1,16 @@
+# Render reads this file to create the web service.
+services:
+  - type: web
+    name: snipr
+    runtime: docker
+    plan: free
+    dockerfilePath: ./app/Dockerfile
+    dockerContext: ./app
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        sync: false # paste the Neon connection string in the dashboard
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: DISABLE_METRICS
+        value: "1"

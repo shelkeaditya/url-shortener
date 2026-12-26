@@ -23,10 +23,15 @@ class FakeDB:
         elif "WHERE code" in sql:
             url = self.links.get(params[0])
             self._row = (url,) if url else None
+        elif "ORDER BY" in sql:
+            self._rows = [(code, url, 0) for code, url in self.links.items()]
         return self
 
     def fetchone(self):
         return self._row
+
+    def fetchall(self):
+        return self._rows
 
 
 @pytest.fixture
@@ -76,3 +81,31 @@ def test_metrics_counts_requests(client):
     client.get("/missing")
     body = client.get("/metrics").get_data(as_text=True)
     assert 'http_requests_total{method="GET",route="/<code>",status="404"}' in body
+
+
+def test_home_page(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Snipr" in response.get_data(as_text=True)
+
+
+def test_list_links(client):
+    code = client.post("/links", json={"url": "https://example.com"}).json["code"]
+    assert client.get("/api/links").json == [{"code": code, "url": "https://example.com", "clicks": 0}]
+
+
+def test_key_protects_create_and_list_but_not_redirect(client, monkeypatch):
+    code = client.post("/links", json={"url": "https://example.com"}).json["code"]
+    monkeypatch.setattr(service, "ADMIN_KEY", "s3cret")
+
+    body = {"url": "https://example.com"}
+    assert client.post("/links", json=body).status_code == 401
+    assert client.get("/api/links").status_code == 401
+    assert client.post("/links", json=body, headers={"X-Admin-Key": "wrong"}).status_code == 401
+    assert client.post("/links", json=body, headers={"X-Admin-Key": "s3cret"}).status_code == 201
+    assert client.get("/" + code).status_code == 302
+
+
+def test_metrics_can_be_disabled(client, monkeypatch):
+    monkeypatch.setenv("DISABLE_METRICS", "1")
+    assert client.get("/metrics").status_code == 404
